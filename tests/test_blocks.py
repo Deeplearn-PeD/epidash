@@ -103,6 +103,78 @@ class TestCanEditFlag:
         assert oidc_client.get("/api/dashboards/dengue").json()["can_edit"] is False
 
 
+class TestClaimOwnership:
+    """Signed-in viewers can adopt dashboards attributed to a control key."""
+
+    @pytest.fixture()
+    def unowned(self, store):
+        """Published dashboard created under the shared 'bootstrap' key."""
+        d = store.create_dashboard("Malaria", slug="malaria", created_by="bootstrap")
+        store.set_dashboard_status(d["id"], "published")
+        return d
+
+    def test_anonymous_401(self, oidc_client, unowned):
+        r = oidc_client.post("/api/dashboards/malaria/claim")
+        assert r.status_code == 401
+
+    def test_stranger_claims_unowned(self, oidc_client, store, unowned):
+        stranger = store.upsert_viewer(sub="s-1", name="bea", email="bea@x.test")
+        r = oidc_client.post(
+            "/api/dashboards/malaria/claim", cookies=cookie_for(stranger["id"])
+        )
+        assert r.status_code == 200
+        body = r.json()
+        assert body["created_by"] == "bea"
+        assert body["can_edit"] is True and body["claimable"] is False
+        d = store.get_dashboard(unowned["id"])
+        assert d["owner_sub"] == "s-1" and d["created_by"] == "bea"
+
+    def test_claim_flag_in_detail(self, oidc_client, store, unowned):
+        stranger = store.upsert_viewer(sub="s-1", name="bea", email="bea@x.test")
+        anon = oidc_client.get("/api/dashboards/malaria").json()
+        assert anon["claimable"] is False
+        signed = oidc_client.get(
+            "/api/dashboards/malaria", cookies=cookie_for(stranger["id"])
+        ).json()
+        assert signed["claimable"] is True and signed["can_edit"] is False
+
+    def test_claim_flag_hidden_after_claim(self, oidc_client, store, unowned):
+        stranger = store.upsert_viewer(sub="s-1", name="bea", email="bea@x.test")
+        oidc_client.post(
+            "/api/dashboards/malaria/claim", cookies=cookie_for(stranger["id"])
+        )
+        other = store.upsert_viewer(sub="s-2", name="gil", email="gil@x.test")
+        body = oidc_client.get(
+            "/api/dashboards/malaria", cookies=cookie_for(other["id"])
+        ).json()
+        assert body["claimable"] is False and body["can_edit"] is False
+
+    def test_owned_dashboard_409(self, oidc_client, dashboard, owner):
+        r = oidc_client.post(
+            "/api/dashboards/dengue/claim", cookies=cookie_for(owner["id"])
+        )
+        assert r.status_code == 409
+
+    def test_name_matched_creator_cannot_be_stolen(self, oidc_client, store):
+        d = store.create_dashboard("T", slug="byname", created_by="bob")
+        store.set_dashboard_status(d["id"], "published")
+        bob = store.upsert_viewer(sub="bob-1", name="bob", email="bob@x.test")
+        claimer = store.upsert_viewer(sub="s-1", name="mallory", email="m@x.test")
+        r = oidc_client.post(
+            "/api/dashboards/byname/claim", cookies=cookie_for(claimer["id"])
+        )
+        assert r.status_code == 409
+        assert store.get_dashboard(d["id"])["owner_sub"] == ""
+
+    def test_draft_404(self, oidc_client, store):
+        store.create_dashboard("D", slug="draft-d", created_by="bootstrap")
+        viewer = store.upsert_viewer(sub="s-1", name="bea", email="bea@x.test")
+        r = oidc_client.post(
+            "/api/dashboards/draft-d/claim", cookies=cookie_for(viewer["id"])
+        )
+        assert r.status_code == 404
+
+
 class TestBlockCreate:
     def test_anonymous_401(self, client, dashboard):
         r = client.post("/api/dashboards/dengue/blocks", json={"text": "hi"})

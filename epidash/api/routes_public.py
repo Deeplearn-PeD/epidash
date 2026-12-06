@@ -171,6 +171,7 @@ async def get_published_dashboard(slug: str, request: Request) -> dict:
         "likes": store.get_likes(dashboard["id"]),
         "viewer_liked": liked,
         "can_edit": _is_owner(dashboard, viewer),
+        "claimable": viewer is not None and _is_claimable(dashboard, store),
         "charts": charts,
         "tweaks_enabled": get_settings().epidbot_configured,
     }
@@ -203,6 +204,36 @@ async def unlike_dashboard(slug: str, request: Request) -> dict:
     if viewer is not None and not store.remove_viewer_like(viewer["id"], dashboard["id"]):
         return {"slug": slug, "likes": store.get_likes(dashboard["id"])}
     return {"slug": slug, "likes": store.remove_like(dashboard["id"])}
+
+
+@router.post("/dashboards/{slug}/claim")
+async def claim_dashboard(slug: str, request: Request) -> dict:
+    """Signed-in viewer adopts an unowned dashboard (one attributed to a
+    control key, e.g. 'bootstrap'): becomes its owner — able to edit text
+    blocks — and its public author."""
+    store = get_store()
+    viewer = get_viewer_from_request(request)
+    if viewer is None:
+        raise HTTPException(status_code=401, detail="Login required to claim authorship")
+    dashboard = _get_published(
+        store, slug, viewer=viewer, token=request.query_params.get("token")
+    )
+    if not _is_claimable(dashboard, store):
+        raise HTTPException(
+            status_code=409, detail="This dashboard already has an owner"
+        )
+    updated = store.update_dashboard(
+        dashboard["id"],
+        created_by=(viewer.get("name") or "").strip(),
+        owner_sub=viewer["sub"],
+    )
+    if updated is None:  # fetched above — cannot be missing
+        raise HTTPException(status_code=404, detail="Dashboard not found")
+    return {
+        **_public_dashboard(updated),
+        "can_edit": True,
+        "claimable": False,
+    }
 
 
 @router.get("/dashboards/{slug}/export")
@@ -357,6 +388,22 @@ def _is_owner(dashboard: dict, viewer: dict | None) -> bool:
         (viewer.get("name") or "").strip().casefold(),
         (viewer.get("email") or "").strip().casefold(),
     }
+
+
+def _is_claimable(dashboard: dict, store: Store) -> bool:
+    """True when a signed-in viewer may claim this dashboard.
+
+    Claimable = unowned: no owner_sub, and the public creator name
+    matches no registered viewer (dashboards created by an agent under a
+    control key, e.g. attributed to 'bootstrap', have no viewer to
+    inherit them; name-matched creators keep their access).
+    """
+    if (dashboard.get("owner_sub") or "").strip():
+        return False
+    created_by = (dashboard.get("created_by") or "").strip()
+    if not created_by:
+        return True
+    return store.find_viewer_by_identity(created_by) is None
 
 
 def _display_key(chart: dict) -> int:

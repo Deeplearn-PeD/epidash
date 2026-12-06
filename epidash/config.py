@@ -67,6 +67,15 @@ class Settings:
     #: infra automation so EpidBot and epidash get the same secret).
     bootstrap_key: str = field(default_factory=lambda: _env_str("EPIDASH_BOOTSTRAP_KEY"))
 
+    #: Require MCP create_dashboard calls to attribute a human author
+    #: (author=, preferably also owner_sub=) so dashboards belong to a
+    #: person — editable by their requester — instead of to a control key
+    #: (which the UI would show as e.g. "by bootstrap"). Intended for
+    #: EpidBot-backed deployments.
+    require_author: bool = field(
+        default_factory=lambda: _env_bool("EPIDASH_REQUIRE_AUTHOR", False)
+    )
+
     #: EpidBot base URL (e.g. https://api.epidbot.kwar-ai.com.br) enabling the
     #: tweak flow. Empty disables it.
     epidbot_base_url: str = field(default_factory=lambda: _env_str("EPIDBOT_BASE_URL"))

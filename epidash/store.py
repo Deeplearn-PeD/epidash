@@ -365,6 +365,7 @@ class Store:
             slug=new_slug,
             layout=src["layout"],
             created_by=created_by if created_by is not None else src["created_by"],
+            owner_sub=src.get("owner_sub", ""),
         )
         chart_id_map: dict[int, int] = {}
         for chart in self.list_charts(dashboard_id):
@@ -447,6 +448,25 @@ class Store:
                 "SELECT * FROM viewers WHERE sub = ?", (sub,)
             ).fetchone()
         return _row_to_dict(row) if row else None
+
+    def find_viewer_by_identity(self, identity: str) -> dict | None:
+        """Viewer whose stored name or email matches identity.
+
+        Case-insensitive, mirroring _is_owner's legacy name/email match.
+        """
+        needle = identity.strip().casefold()
+        if not needle:
+            return None
+        with self.conn() as con:
+            rows = con.execute("SELECT * FROM viewers").fetchall()
+        for row in rows:
+            viewer = _row_to_dict(row)
+            if needle in {
+                (viewer.get("name") or "").strip().casefold(),
+                (viewer.get("email") or "").strip().casefold(),
+            }:
+                return viewer
+        return None
 
     def add_viewer_like(self, viewer_id: int, dashboard_id: int) -> bool:
         """True when the like was new (dedupe for logged-in viewers)."""

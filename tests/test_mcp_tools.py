@@ -202,6 +202,46 @@ class TestConfirmGating:
             assert store.get_dashboard(d["id"]) is None
 
 
+class TestAuthorAttribution:
+    """EPIDASH_REQUIRE_AUTHOR: dashboards must belong to a person."""
+
+    async def test_unattributed_ok_when_not_required(self, env):
+        store, settings = env
+        assert settings.require_author is False
+        async with keyed_context(store):
+            d = await mcp_server.create_dashboard("D")
+            assert d["created_by"] == "tests"  # key-name fallback, allowed
+
+    async def test_unattributed_rejected_when_required(self, env):
+        store, settings = env
+        settings.require_author = True
+        async with keyed_context(store):
+            # key-name fallback ('tests') must NOT count as attribution
+            with pytest.raises(ToolError, match="author attribution required"):
+                await mcp_server.create_dashboard("No owner")
+
+    async def test_author_satisfies_requirement(self, env):
+        store, settings = env
+        settings.require_author = True
+        async with keyed_context(store):
+            d = await mcp_server.create_dashboard("Owned", author="alice")
+            assert d["created_by"] == "alice"
+
+    async def test_owner_sub_satisfies_requirement(self, env):
+        store, settings = env
+        settings.require_author = True
+        async with keyed_context(store):
+            d = await mcp_server.create_dashboard("Owned", owner_sub="sub-1")
+            assert d["owner_sub"] == "sub-1"
+
+    async def test_blank_author_rejected_when_required(self, env):
+        store, settings = env
+        settings.require_author = True
+        async with keyed_context(store):
+            with pytest.raises(ToolError, match="author attribution required"):
+                await mcp_server.create_dashboard("No owner", author="   ")
+
+
 class TestChartValidation:
     """Per-kind data envelopes are validated before persistence."""
 

@@ -230,6 +230,21 @@ main { max-width: 1280px; margin: 0 auto; padding: 28px 24px 80px; }
 .dash-title-row h1 { margin: 0; font-size: 24px; }
 .dash-byline { margin: 6px 0 0; color: var(--muted); font-size: 13px; }
 .dash-byline:empty { display: none; }
+.claim-btn {
+  margin-left: 8px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  border: 1px dashed var(--border);
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s;
+}
+.claim-btn:hover { border-color: var(--accent); color: var(--text); border-style: solid; }
+.claim-btn:disabled { opacity: 0.6; cursor: default; }
 .dash-head > p:not(.dash-byline) { margin: 4px 0 0; color: var(--muted); }
 
 .dash-actions { display: flex; align-items: center; gap: 8px; }

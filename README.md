@@ -71,6 +71,7 @@ In an MCP client (e.g. Claude Desktop, Cursor, EpidBot):
 | `EPIDASH_MCP_PATH` | `/mcp` | Mount path of the MCP endpoint |
 | `EPIDASH_ALLOWED_HOSTS` | `localhost,127.0.0.1` | Host header allowlist (DNS-rebinding protection) |
 | `EPIDASH_BOOTSTRAP_KEY` | — | Pre-shared `dk_` key seeded at startup (infra automation) |
+| `EPIDASH_REQUIRE_AUTHOR` | `false` | Require `create_dashboard` to attribute a human (`author`/`owner_sub`) — dashboards belong to a person, not a control key; docker-compose enables it by default |
 | `EPIDBOT_BASE_URL` | — | EpidBot base URL; enables the tweak flow |
 | `EPIDBOT_INTERNAL_SECRET` | — | Shared secret (EpidBot `INTERNAL_API_SECRET`) or `ek_` API key |
 | `EPIDASH_TWEAK_RATE_LIMIT_PER_HOUR` | `20` | Per-dashboard viewer tweak budget |
@@ -147,7 +148,13 @@ With login enabled:
   `set_dashboard_access` MCP tool: `public` (gallery + link), `unlisted`
   (link only), `restricted` (logged-in viewers or share tokens);
 - `create_share_token` mints expiring links (`https://…/?t=st_…#/d/slug`)
-  that work even for restricted dashboards; `revoke_share_token` kills them.
+  that work even for restricted dashboards; `revoke_share_token` kills them;
+- **claiming authorship**: dashboards created by an agent under a shared
+  control key (no `author`/`owner_sub` passed to `create_dashboard`) have no
+  registered owner — the dashboard page shows a *Claim authorship* button and
+  the first signed-in viewer to click it becomes the owner (able to edit text
+  blocks) and its public author. Owners can also be assigned explicitly via
+  `update_dashboard(owner_sub=…)`.
 
 The UI is available in English and pt-BR (`?lang=pt-BR`, persisted).
 

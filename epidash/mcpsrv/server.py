@@ -233,12 +233,25 @@ async def create_dashboard(
     content is written in (e.g. "pt-BR", "en") — shown as a flag in the
     gallery. owner_sub: identity (sub) of the owning viewer — when set
     and that viewer signs in to the web app, they can add and edit text
-    blocks on the dashboard page."""
+    blocks on the dashboard page. When the server requires attribution
+    (EPIDASH_REQUIRE_AUTHOR), author or owner_sub must be provided:
+    dashboards must belong to a person, not to a control key."""
     try:
         try:
             creator = author or get_current_key().get("name", "")
         except RuntimeError:
             creator = author or ""
+        if (
+            get_settings().require_author
+            and not (author or "").strip()
+            and not (owner_sub or "").strip()
+        ):
+            raise ToolError(
+                "author attribution required: pass author=<requesting user's"
+                " name> (and owner_sub=<their viewer sub>, once they sign in"
+                " to the web app) so this dashboard belongs to a person"
+                " instead of to a control key"
+            )
         return _get_store().create_dashboard(
             title=title, description=description, slug=slug, layout=layout,
             created_by=creator, language=language or "",

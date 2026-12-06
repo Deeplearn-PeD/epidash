@@ -347,6 +347,12 @@ class TestDuplicateDashboard:
         assert copy["slug"] == "variant"
         assert copy["created_by"] == "fccoelho"
 
+    def test_copies_owner_sub(self, store):
+        d = store.create_dashboard("D", created_by="alice", owner_sub="owner-1")
+        copy = store.duplicate_dashboard(d["id"])
+        assert copy["owner_sub"] == "owner-1"
+        assert copy["created_by"] == "alice"
+
     def test_missing_returns_none(self, store):
         assert store.duplicate_dashboard(999) is None
 

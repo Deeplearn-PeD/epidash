@@ -238,6 +238,10 @@ async function showDashboard(slug) {
   status.textContent = t("live");
 
   const byLine = data.created_by ? `${t("by")} ${esc(data.created_by)}` : "";
+  const claimBtn = data.claimable
+    ? `<button id="claim-btn" class="claim-btn" title="${t("claim_title")}">${t("claim")}</button>`
+    : "";
+  const bylineHtml = [byLine, claimBtn].filter(Boolean).join(" ");
   app.innerHTML = `
     <div class="dash-head">
       <a class="back-link" href="#/">${t("back")}</a>
@@ -259,12 +263,29 @@ async function showDashboard(slug) {
           <button id="share-btn" class="action-btn" title="${t("share_title")}">${t("permalink")}</button>
         </div>
       </div>
-      <p class="dash-byline">${byLine}</p>
+      <p class="dash-byline">${bylineHtml}</p>
       <p>${esc(data.description || "")}</p>
     </div>
     <div class="chart-grid" id="charts"></div>`;
 
   wireDashActions(slug, data.likes ?? 0, !!data.viewer_liked);
+
+  const claimButton = document.getElementById("claim-btn");
+  if (claimButton) {
+    claimButton.addEventListener("click", async () => {
+      claimButton.disabled = true;
+      try {
+        await api(`/api/dashboards/${encodeURIComponent(slug)}/claim`, {
+          method: "POST",
+        });
+        // re-render: byline, add-block button and block tools all update
+        await showDashboard(slug);
+      } catch (e) {
+        claimButton.disabled = false;
+      }
+    });
+  }
+
   const grid = document.getElementById("charts");
 
   const charts = [...data.charts].sort(
