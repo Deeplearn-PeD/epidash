@@ -217,6 +217,18 @@ class TestChartValidation:
             )
             assert chart["id"] > 0
 
+    @pytest.mark.parametrize("kind", ["scatter", "area", "histogram", "box", "heatmap"])
+    async def test_plot_kinds_round_trip(self, env, kind):
+        store, _ = env
+        async with keyed_context(store):
+            d = await self._dashboard(store)
+            chart = await mcp_server.add_chart(
+                d["id"], kind, data={"columns": ["x", "y"], "rows": [[1, 2]]}
+            )
+            assert chart["kind"] == kind
+            updated = await mcp_server.update_chart(chart["id"], title="renamed")
+            assert updated["title"] == "renamed"
+
     async def test_missing_columns_rejected(self, env):
         store, _ = env
         async with keyed_context(store):

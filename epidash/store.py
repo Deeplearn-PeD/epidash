@@ -19,7 +19,10 @@ logger = logging.getLogger("epidash.store")
 
 _SCHEMA_PATH = os.path.join(os.path.dirname(__file__), "schema.sql")
 
-CHART_KINDS = ("line", "bar", "pie", "kpi", "table", "choropleth", "markdown")
+CHART_KINDS = (
+    "line", "bar", "pie", "scatter", "area", "histogram", "box", "heatmap",
+    "kpi", "table", "choropleth", "markdown",
+)
 
 DATA_SOURCE_KINDS = ("url_json", "url_csv", "postgres")
 
@@ -32,7 +35,7 @@ def validate_chart_data(kind: str, data: dict) -> None:
     if not isinstance(data, dict):
         raise ValueError("data must be a JSON object")
 
-    if kind in ("line", "bar", "pie", "table"):
+    if kind in ("line", "bar", "pie", "scatter", "area", "histogram", "box", "heatmap", "table"):
         columns = data.get("columns")
         rows = data.get("rows")
         if not isinstance(columns, list) or not all(isinstance(c, str) for c in columns):

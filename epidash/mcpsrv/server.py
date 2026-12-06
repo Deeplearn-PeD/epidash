@@ -331,17 +331,25 @@ async def delete_dashboard(dashboard_id: int, confirm: bool = False) -> dict:
 @_audited("add_chart", target_type="chart")
 async def add_chart(
     dashboard_id: int,
-    kind: Literal["line", "bar", "pie", "kpi", "table", "choropleth", "markdown"],
+    kind: Literal[
+        "line", "bar", "pie", "scatter", "area", "histogram", "box", "heatmap",
+        "kpi", "table", "choropleth", "markdown",
+    ],
     title: str = "",
     data: Optional[dict] = None,
     spec: Optional[dict] = None,
     position: Optional[dict] = None,
 ) -> dict:
-    """Add a chart to a dashboard. kind: line|bar|pie|kpi|table|choropleth|markdown.
+    """Add a chart to a dashboard. kind: line|bar|pie|scatter|area|
+    histogram|box|heatmap|kpi|table|choropleth|markdown.
 
     data envelopes:
-    - line/bar/pie/table: {"columns": ["month", "cases"],
-      "rows": [["Jan", 120], ...]}
+    - line/bar/pie/scatter/area/histogram/box/table: {"columns": ["month",
+      "cases"], "rows": [["Jan", 120], ...]} (scatter/area: first column is
+      x, extra columns are series; histogram: first column is the values;
+      box: [category, value] pairs or several numeric columns; heatmap:
+      {"columns": ["x", "y", "z"], "rows": [["week 1", "SP", 12], ...]}
+      triplets)
     - kpi: {"value": 1234, "label": "Cases", "unit": "", "delta": "+12%"}
     - choropleth: {"values": {"SP": 120, "RJ": 90}, "region_level": "uf",
       "label": "cases"} (UF codes)
@@ -365,7 +373,12 @@ async def add_chart(
 @_audited("update_chart", target_type="chart", target_id_arg="chart_id")
 async def update_chart(
     chart_id: int,
-    kind: Optional[Literal["line", "bar", "pie", "kpi", "table", "choropleth", "markdown"]] = None,
+    kind: Optional[
+        Literal[
+            "line", "bar", "pie", "scatter", "area", "histogram", "box",
+            "heatmap", "kpi", "table", "choropleth", "markdown",
+        ]
+    ] = None,
     title: Optional[str] = None,
     data: Optional[dict] = None,
     spec: Optional[dict] = None,

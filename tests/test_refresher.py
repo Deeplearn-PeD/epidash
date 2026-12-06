@@ -93,6 +93,21 @@ class TestRefreshSource:
         rows = store.get_chart(chart["id"])["data"]["rows"]
         assert rows == [["Jan", 1200], ["Fev", 1850.5], ["Mar", "done"]]
 
+    async def test_url_csv_feeds_new_plot_kinds(self, store):
+        d = store.create_dashboard("D")
+        chart = store.add_chart(
+            d["id"], "scatter", title="t",
+            data={"columns": ["x", "y"], "rows": [[0, 0]]},
+        )
+        store.set_data_source(chart["id"], "url_csv", {"url": "https://x.test/f.csv"})
+
+        async def handler(request):
+            return httpx.Response(200, text="x,y\n1,4\n2,9\n")
+
+        out = await refresher.refresh_source(store, chart["id"], client=_client(handler))
+        assert out["status"] == "ok"
+        assert store.get_chart(chart["id"])["data"]["rows"] == [[1, 4], [2, 9]]
+
     async def test_url_csv_rejected_for_kpi(self, store):
         d = store.create_dashboard("D")
         chart = store.add_chart(d["id"], "kpi", title="t", data={"value": 1})
@@ -155,6 +170,17 @@ class TestPostgresSource:
         assert store.get_chart(chart["id"])["data"]["rows"] == [
             ["Jan", 12], ["Fev", 18.5], ["Mar", "NA"]
         ]
+
+    async def test_scatter_success_builds_envelope(self, store, monkeypatch):
+        chart = await self._seed_pg(store, chart_kind="scatter")
+
+        async def fake_run(spec):
+            return (["x", "y"], [[1, 4], [2, 9]])
+
+        monkeypatch.setattr(refresher, "_run_postgres", fake_run)
+        out = await refresher.refresh_source(store, chart["id"])
+        assert out["status"] == "ok"
+        assert store.get_chart(chart["id"])["data"]["rows"] == [[1, 4], [2, 9]]
 
     async def test_unknown_source_recorded(self, store):
         d = store.create_dashboard("D")

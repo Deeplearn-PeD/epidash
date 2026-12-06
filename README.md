@@ -103,7 +103,7 @@ attaches a source:
 | kind | payload |
 |---|---|
 | `url_json` | `url` (+ optional dotted `path`) — the payload is the chart's data envelope itself (`{"columns": ..., "rows": ...}`) |
-| `url_csv` | `url` — header row + data rows (numeric cells auto-converted); feeds `line`/`bar`/`pie`/`table` charts |
+| `url_csv` | `url` — header row + data rows (numeric cells auto-converted); feeds `line`/`bar`/`pie`/`scatter`/`area`/`histogram`/`box`/`heatmap`/`table` charts |
 | `postgres` | `source` (a registered DSN name) + `sql` — query result columns/rows become the envelope; DSNs live in `EPIDASH_PG_DSN_<NAME>` env vars, never in the database |
 
 A background refresher fetches due sources every 30s (minimum interval 30s)
@@ -117,12 +117,15 @@ stop with `remove_data_source` (confirm).
 
 | kind | data |
 |---|---|
-| `line`, `bar`, `pie`, `table` | `{"columns": ["month", "cases"], "rows": [["Jan", 120], ...]}` |
+| `line`, `bar`, `pie`, `scatter`, `area`, `histogram`, `box`, `table` | `{"columns": ["month", "cases"], "rows": [["Jan", 120], ...]}` — first column is x; extra numeric columns become series (line/scatter/area/bar). `histogram` uses the first column's values; `box` takes `[category, value]` pairs or several numeric columns |
+| `heatmap` | `{"columns": ["x", "y", "z"], "rows": [["week 1", "SP", 12], ...]}` — row triplets assembled into a matrix |
 | `kpi` | `{"value": 1234, "label": "Cases", "unit": "", "delta": "+12%"}` |
 | `choropleth` | `{"values": {"SP": 120, "RJ": 90}, "region_level": "uf", "label": "cases"}` |
 | `markdown` | `{"text": "## Notes\nNarrative **between** charts"}` — rendered as a narrative block |
 
-`spec` accepts style overrides (`{"color": "#4ade80"}`, `{"y_label": "cases"}`) and
+`spec` accepts style overrides (`{"color": "#4ade80"}`, `{"y_label": "cases"}`),
+plus per-kind options — `bins` (histogram), `colorscale` (heatmap,
+choropleth), `hole` (pie), `shape` (line) — and
 `position` controls ordering/width (`{"order": 1, "width": "half"}`).
 
 ## Viewer login & access control

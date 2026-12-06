@@ -766,7 +766,7 @@ function renderChart(el, chart) {
     return renderChoropleth(el, data, spec);
   }
   if (kind === "markdown") return renderMarkdown(el, data);
-  // line/bar/pie go through Plotly: keep a pleasant, predictable
+  // plot kinds go through Plotly: keep a pleasant, predictable
   // aspect ratio instead of stretching to the card width
   el.classList.add("plot-aspect");
   el.innerHTML = `<p class="empty">${t("loading_chart")}</p>`;
@@ -943,30 +943,15 @@ function renderPlotlyChart(el, kind, data, spec) {
       hole: spec.hole ?? 0.45,
       textinfo: "label+percent",
     }];
+  } else if (kind === "histogram") {
+    traces = histogramTraces(rows, spec);
+  } else if (kind === "box") {
+    traces = boxTraces(columns, rows, spec);
+  } else if (kind === "heatmap") {
+    traces = heatmapTraces(rows, spec);
   } else {
-    const traceType = kind === "line" ? "scatter" : "bar";
-    const mode = kind === "line" ? "lines+markers" : undefined;
-    if (columns.length > 2 && rows.every(r => typeof r[0] === "string")) {
-      // first column = x, every other column = a series
-      traces = columns.slice(1).map((col, i) => ({
-        type: traceType,
-        mode,
-        name: col,
-        x: rows.map(r => r[0]),
-        y: rows.map(r => Number(r[i + 1])),
-        line: { color: PALETTE[i % PALETTE.length] },
-        marker: { color: spec.color || PALETTE[i % PALETTE.length] },
-      }));
-    } else {
-      traces = [{
-        type: traceType,
-        mode,
-        x: rows.map(r => r[0]),
-        y: rows.map(r => Number(r[1])),
-        line: { color: spec.color || PALETTE[0], shape: spec.shape || "linear" },
-        marker: { color: spec.color || PALETTE[0] },
-      }];
-    }
+    // line/bar/scatter/area share the x/y series logic
+    traces = xyTraces(columns, rows, spec, kind);
   }
 
   const layout = baseLayout(spec);
@@ -975,6 +960,94 @@ function renderPlotlyChart(el, kind, data, spec) {
   if (spec.x_label) layout.xaxis.title = { text: spec.x_label };
   if (traces.length > 1) layout.showlegend = true;
   Plotly.newPlot(el, traces, layout, config());
+}
+
+// Cartesian x/y kinds: the first column is x; when it is categorical and
+// more than one other column exists, each remaining column becomes a
+// named series (same envelope as line charts).
+function xyTraces(columns, rows, spec, kind) {
+  const traceType = kind === "bar" ? "bar" : "scatter";
+  const mode = kind === "line" ? "lines+markers"
+    : kind === "scatter" ? "markers"
+    : kind === "area" ? "lines"
+    : undefined;
+
+  if (columns.length > 2 && rows.every(r => typeof r[0] === "string")) {
+    // first column = x, every other column = a series
+    return columns.slice(1).map((col, i) => {
+      const trace = {
+        type: traceType,
+        mode,
+        name: col,
+        x: rows.map(r => r[0]),
+        y: rows.map(r => Number(r[i + 1])),
+        line: { color: PALETTE[i % PALETTE.length] },
+        marker: { color: spec.color || PALETTE[i % PALETTE.length] },
+      };
+      if (kind === "area") trace.fill = i === 0 ? "tozeroy" : "tonexty";
+      return trace;
+    });
+  }
+
+  const trace = {
+    type: traceType,
+    mode,
+    x: rows.map(r => r[0]),
+    y: rows.map(r => Number(r[1])),
+    line: { color: spec.color || PALETTE[0], shape: spec.shape || "linear" },
+    marker: { color: spec.color || PALETTE[0] },
+  };
+  if (kind === "area") trace.fill = "tozeroy";
+  return [trace];
+}
+
+// Distribution of the first column's values; spec.bins caps the bin count.
+function histogramTraces(rows, spec) {
+  const trace = {
+    type: "histogram",
+    x: rows.map(r => r[0]),
+    marker: { color: spec.color || PALETTE[0] },
+  };
+  if (spec.bins) trace.nbinsx = Number(spec.bins);
+  return [trace];
+}
+
+// Box plots, two shapes: [category, value] pairs draw one box per
+// category; otherwise each numeric column becomes its own box.
+function boxTraces(columns, rows, spec) {
+  if (rows.length > 0 && rows.every(r => typeof r[0] === "string")) {
+    return [{
+      type: "box",
+      x: rows.map(r => r[0]),
+      y: rows.map(r => Number(r[1])),
+      marker: { color: spec.color || PALETTE[0] },
+    }];
+  }
+  return columns.map((col, i) => ({
+    type: "box",
+    name: col,
+    y: rows.map(r => Number(r[i])),
+    marker: { color: spec.color || PALETTE[i % PALETTE.length] },
+  }));
+}
+
+// Matrix from [x, y, z] row triplets (e.g. week × region incidence).
+function heatmapTraces(rows, spec) {
+  const xVals = [...new Set(rows.map(r => r[0]))];
+  const yVals = [...new Set(rows.map(r => r[1]))];
+  const z = yVals.map(() => xVals.map(() => null));
+  rows.forEach(r => {
+    const xi = xVals.indexOf(r[0]);
+    const yi = yVals.indexOf(r[1]);
+    if (xi !== -1 && yi !== -1) z[yi][xi] = r[2] == null ? null : Number(r[2]);
+  });
+  return [{
+    type: "heatmap",
+    x: xVals,
+    y: yVals,
+    z,
+    colorscale: spec.colorscale || "Viridis",
+  }];
 }
 
 function baseLayout(spec) {

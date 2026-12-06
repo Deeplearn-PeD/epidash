@@ -81,6 +81,22 @@ class TestCharts:
         with pytest.raises(ValueError, match="invalid chart kind"):
             store.add_chart(d["id"], "hologram")
 
+    @pytest.mark.parametrize("kind", ["scatter", "area", "histogram", "box", "heatmap"])
+    def test_add_plot_kind_round_trip(self, store, kind):
+        d = store.create_dashboard("D")
+        c = store.add_chart(
+            d["id"], kind, title="t",
+            data={"columns": ["x", "y"], "rows": [[1, 2]]},
+        )
+        assert c["kind"] == kind
+        assert store.get_chart(c["id"])["kind"] == kind
+
+    @pytest.mark.parametrize("kind", ["scatter", "area", "histogram", "box", "heatmap"])
+    def test_plot_kinds_need_columns_envelope(self, store, kind):
+        d = store.create_dashboard("D")
+        with pytest.raises(ValueError, match="columns"):
+            store.add_chart(d["id"], kind, data={"rows": [[1]]})
+
     def test_add_chart_missing_dashboard(self, store):
         with pytest.raises(ValueError, match="does not exist"):
             store.add_chart(999, "line")
