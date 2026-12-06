@@ -427,7 +427,10 @@ async def create_block(slug: str, body: BlockCreate, request: Request) -> dict:
     )
     ordered.insert(index, chart["id"])
     store.renumber_charts(dashboard["id"], ordered)
-    return store.get_chart(chart["id"])
+    block = store.get_chart(chart["id"])
+    if block is None:
+        raise HTTPException(status_code=404, detail="Text block not found")
+    return block
 
 
 @router.patch("/dashboards/{slug}/blocks/{chart_id}")
@@ -467,7 +470,10 @@ async def update_block(slug: str, chart_id: int, body: BlockUpdate, request: Req
     else:
         # text-only change: still let viewers' polling pick it up
         store.update_dashboard(dashboard["id"])
-    return store.get_chart(chart_id)
+    block = store.get_chart(chart_id)
+    if block is None:
+        raise HTTPException(status_code=404, detail="Text block not found")
+    return block
 
 
 @router.delete("/dashboards/{slug}/blocks/{chart_id}")
